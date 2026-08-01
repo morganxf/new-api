@@ -43,6 +43,11 @@ func applyUpstreamContentLength(req *http.Request, info *common.RelayInfo) {
 }
 
 func SetupApiRequestHeader(info *common.RelayInfo, c *gin.Context, req *http.Header) {
+	if requestID := c.GetString(common2.RequestIdKey); requestID != "" {
+		req.Set(common2.RequestIdKey, requestID)
+	}
+	setupTraceparentHeader(c, req)
+
 	if info.RelayMode == constant.RelayModeAudioTranscription || info.RelayMode == constant.RelayModeAudioTranslation {
 		// multipart/form-data
 	} else if info.RelayMode == constant.RelayModeRealtime {
@@ -53,6 +58,21 @@ func SetupApiRequestHeader(info *common.RelayInfo, c *gin.Context, req *http.Hea
 		if info.IsStream && c.Request.Header.Get("Accept") == "" {
 			req.Set("Accept", "text/event-stream")
 		}
+	}
+}
+
+const traceparentHeaderName = "traceparent"
+
+func setupTraceparentHeader(c *gin.Context, req *http.Header) {
+	if c == nil || c.Request == nil || req == nil {
+		return
+	}
+	if traceparent := strings.TrimSpace(c.Request.Header.Get(traceparentHeaderName)); traceparent != "" {
+		req.Set(traceparentHeaderName, traceparent)
+		return
+	}
+	if requestID := c.GetString(common2.RequestIdKey); requestID != "" {
+		req.Set(traceparentHeaderName, requestID)
 	}
 }
 

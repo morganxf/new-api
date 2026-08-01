@@ -5,10 +5,44 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	common2 "github.com/QuantumNous/new-api/common"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 )
+
+func TestSetupApiRequestHeaderUsesRequestIDAsTraceparentWhenMissing(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+	ctx.Set(common2.RequestIdKey, "req-123")
+
+	headers := http.Header{}
+	SetupApiRequestHeader(&relaycommon.RelayInfo{}, ctx, &headers)
+
+	require.Equal(t, "req-123", headers.Get(common2.RequestIdKey))
+	require.Equal(t, "req-123", headers.Get(traceparentHeaderName))
+}
+
+func TestSetupApiRequestHeaderPreservesIncomingTraceparent(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+	ctx.Request.Header.Set("Traceparent", "client-traceparent")
+	ctx.Set(common2.RequestIdKey, "req-123")
+
+	headers := http.Header{}
+	SetupApiRequestHeader(&relaycommon.RelayInfo{}, ctx, &headers)
+
+	require.Equal(t, "req-123", headers.Get(common2.RequestIdKey))
+	require.Equal(t, "client-traceparent", headers.Get(traceparentHeaderName))
+}
 
 func TestProcessHeaderOverride_ChannelTestSkipsPassthroughRules(t *testing.T) {
 	t.Parallel()
